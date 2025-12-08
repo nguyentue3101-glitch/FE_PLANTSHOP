@@ -8,14 +8,14 @@
             <div class="flex-1 bg-white p-6 relative">
                 <h2 class="text-black text-xl font-bold mb-4 text-center">NHẬP MÃ OTP</h2>
 
-                <div v-if="!isLoading && !errorMessage" class="flex flex-col gap-4">
+                <div v-if="!isLoading" class="flex flex-col gap-4">
                     <div>
                         <p class="text-sm text-gray-600 mb-2">
                             Mã OTP đã được gửi đến <span class="font-semibold">{{ email }}</span>
                         </p>
                         <input v-model="otpCode" type="text" placeholder="Nhập mã OTP (6 chữ số)"
                             class="border px-3 py-2 rounded w-full" maxlength="6" pattern="[0-9]{6}"
-                            @input="handleOtpInput" @keyup.enter="handleSubmit" ref="otpInputRef" autofocus />
+                            @input="handleOtpInput"  ref="otpInputRef" autofocus />
                     </div>
 
                     <div class="flex items-center justify-between text-sm">
@@ -35,14 +35,13 @@
                         {{ isLoading ? 'ĐANG XỬ LÝ...' : (isAdminMode ? 'XÁC NHẬN' : 'XÁC NHẬN ĐĂNG KÝ')
                         }}
                     </button>
+                    <div v-if="errorMessage" class="text-red-600 text-sm text-center mt-2">
+                        {{ errorMessage }}
+
+                    </div>
                 </div>
 
-                <div v-if="errorMessage" class="text-red-600 text-sm text-center mt-2">
-                    {{ errorMessage }}
-                    <button type="button" @click="handleBack" class="text-blue-700 hover:text-blue-400 cursor-pointer">
-                        Quay lại
-                    </button>
-                </div>
+
 
                 <div v-if="isLoading" class="text-center py-8">
                     <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900"></div>

@@ -122,6 +122,21 @@ const handleInput = (event) => {
     const value = event.target.value
     emit('update:modelValue', value)
 
+    // Khi xóa từ khóa (value rỗng), navigate với category hiện tại (nếu có)
+    if (props.mode === 'user' && !value.trim()) {
+        const currentCategory = router.currentRoute.value.query.category
+        const queryParams = {}
+        // Giữ category nếu có để hiển thị sản phẩm thuộc danh mục đó
+        if (currentCategory) {
+            queryParams.category = currentCategory
+        }
+        // Navigate để cập nhật URL (xóa search param)
+        router.push({
+            path: '/product',
+            query: queryParams
+        })
+    }
+
     if (props.mode === 'user' && props.showSuggestions && value.trim()) {
         isSuggestionsVisible.value = true
         updateSuggestions()
@@ -170,15 +185,17 @@ const handleSearch = () => {
     if (props.mode !== 'user') return
 
     const query = props.modelValue.trim()
-    const category = selectedCategory.value
+    // Giữ category hiện tại từ URL nếu có, nếu không thì tìm trong tất cả danh mục
+    const currentCategory = router.currentRoute.value.query.category
 
     // Build query params
     const queryParams = {}
     if (query) {
         queryParams.search = query
     }
-    if (category) {
-        queryParams.category = category
+    // Giữ category nếu đã có trong URL (user đã chọn danh mục trước đó)
+    if (currentCategory) {
+        queryParams.category = currentCategory
     }
 
     // Navigate to product page with search params
@@ -252,11 +269,18 @@ const handleImageError = (event) => {
 // Watch for route changes to update search query (chỉ cho user mode)
 watch(() => router.currentRoute.value.query, (newQuery) => {
     if (props.mode === 'user') {
+        // Cập nhật hoặc xóa từ khóa tìm kiếm dựa trên query param
         if (newQuery.search) {
             emit('update:modelValue', newQuery.search)
+        } else {
+            // Xóa từ khóa khi không còn search param trong URL
+            emit('update:modelValue', '')
         }
+        // Cập nhật category từ URL, hoặc reset về rỗng nếu không còn trong URL
         if (newQuery.category) {
             selectedCategory.value = newQuery.category
+        } else {
+            selectedCategory.value = ''
         }
     }
 }, { immediate: true })
@@ -276,7 +300,7 @@ onMounted(async () => {
             }
         }
     }
-    
+
     // Thêm event listener để detect click outside
     document.addEventListener('click', handleClickOutside)
 })

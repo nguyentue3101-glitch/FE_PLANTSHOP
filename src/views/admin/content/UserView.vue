@@ -435,7 +435,18 @@ const addUserFields = computed(() => {
 })
 
 const updateUserFields = computed(() => {
-    return userFields.value.filter(field => field.key !== 'password' && field.key !== 'user_id')
+    return userFields.value
+        .filter(field => field.key !== 'password' && field.key !== 'user_id')
+        .map(field => {
+            if (field.key === 'address') {
+                return {
+                    ...field,
+                    type: 'text',
+                    placeholder: 'Nhập địa chỉ'
+                }
+            }
+            return field
+        })
 })
 
 

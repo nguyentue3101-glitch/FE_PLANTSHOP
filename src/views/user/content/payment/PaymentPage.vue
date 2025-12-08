@@ -54,7 +54,7 @@
                                     <h3 class="font-semibold text-gray-900 mb-2 text-lg">{{ getProductName(item) }}</h3>
                                     <div class="flex items-center gap-4 text-sm">
                                         <span class="text-green-600 font-bold text-base">{{ formatPrice(item.price)
-                                        }}</span>
+                                            }}</span>
                                         <span class="text-gray-500">x {{ item.quantity }}</span>
                                     </div>
                                 </div>
@@ -247,6 +247,7 @@ import { useUserStore } from '@/stores/user'
 import { usePaymentMethodStore } from '@/stores/payment-methods'
 import { usePaymentStore } from '@/stores/payments'
 import { useAsyncOperation } from '@/composables/useAsyncOperation'
+import { useProvinces } from '@/composables/useProvinces'
 import BackButton from '@/components/common/user/BackButton.vue'
 import DepositModal from '@/components/common/user/DepositModal.vue'
 import { ShoppingCart } from 'lucide-vue-next'
@@ -262,6 +263,7 @@ const userStore = useUserStore()
 const paymentMethodStore = usePaymentMethodStore()
 const paymentStore = usePaymentStore()
 const { isLoading: isCreatingOrder, errorMessage, executeAsync } = useAsyncOperation()
+const { provinces, getProvinceByCode } = useProvinces()
 
 const shippingInfo = ref({})
 const orderItems = ref([])
@@ -812,6 +814,30 @@ const totalQuantity = computed(() => {
     return orderItems.value.reduce((sum, item) => sum + (item.quantity || 0), 0)
 })
 
+// Helper function để kiểm tra xem có phải HCM không
+const isHoChiMinhCity = (cityId, cityName) => {
+    // Code của HCM trong API provinces.open-api.vn là 79
+    const HCM_PROVINCE_CODE = 79
+
+    // Kiểm tra theo city_id trước
+    if (cityId) {
+        return cityId === HCM_PROVINCE_CODE
+    }
+
+    // Kiểm tra theo tên thành phố
+    if (cityName) {
+        const nameLower = cityName.toLowerCase()
+        return nameLower.includes('hồ chí minh') ||
+            nameLower.includes('ho chi minh') ||
+            nameLower.includes('hcm') ||
+            nameLower.includes('tp. hồ chí minh') ||
+            nameLower.includes('tp.hcm') ||
+            nameLower.includes('thanh pho ho chi minh')
+    }
+
+    return false
+}
+
 // Tính phí ship theo thành phố
 const shippingFee = computed(() => {
     // Lấy city_id từ sessionStorage hoặc shippingInfo
@@ -826,40 +852,33 @@ const shippingFee = computed(() => {
         cityId = parseInt(shippingInfo.value.city_id)
     }
 
-    // Lấy tên thành phố từ địa chỉ nếu có
+    // Lấy tên thành phố từ địa chỉ hoặc từ API nếu có city_id
     const address = shippingInfo.value?.address || sessionStorage.getItem('shipping_address') || ''
     if (address) {
         const addressLower = address.toLowerCase()
         if (addressLower.includes('hồ chí minh') || addressLower.includes('ho chi minh') || addressLower.includes('hcm') || addressLower.includes('tp. hồ chí minh') || addressLower.includes('tp.hcm')) {
             cityName = 'hcm'
-        } else if (addressLower.includes('bà rịa') || addressLower.includes('vũng tàu') || addressLower.includes('ba ria') || addressLower.includes('vung tau') || addressLower.includes('br-vt')) {
-            cityName = 'brvt'
+        }
+    }
+
+    // Nếu có city_id, thử lấy tên từ API
+    if (cityId && !cityName) {
+        const province = getProvinceByCode(cityId)
+        if (province) {
+            cityName = province.name
         }
     }
 
     // Tính phí ship dựa vào city_id hoặc tên thành phố
     // Thành phố Hồ Chí Minh: 70k
-    // Bà Rịa - Vũng Tàu: 100k
+    // Tất cả các tỉnh thành khác: 100k
 
-    // Kiểm tra theo city_id trước (nếu có)
-    if (cityId) {
-        // ID 1 là HCM, ID 2 là BR-VT
-        if (cityId === 1) {
-            return 70000 // Hồ Chí Minh
-        } else if (cityId === 2) {
-            return 100000 // Bà Rịa - Vũng Tàu
-        }
-    }
-
-    // Nếu không có city_id, kiểm tra theo tên thành phố trong địa chỉ
-    if (cityName === 'hcm') {
+    if (isHoChiMinhCity(cityId, cityName)) {
         return 70000 // Hồ Chí Minh
-    } else if (cityName === 'brvt') {
-        return 100000 // Bà Rịa - Vũng Tàu
+    } else {
+        // Tất cả các tỉnh thành khác (không phải HCM)
+        return 100000
     }
-
-    // Mặc định: Hồ Chí Minh (70k) nếu không xác định được
-    return 70000
 })
 
 // Giảm giá tự động theo số lượng sản phẩm - Đã tắt

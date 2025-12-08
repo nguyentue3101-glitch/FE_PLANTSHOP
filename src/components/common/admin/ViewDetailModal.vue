@@ -61,7 +61,7 @@
 import { ref, computed } from 'vue'
 import { useDragModal } from '@/composables/useDragModal'
 import { X } from 'lucide-vue-next'
-import { getCityById, getDistrictById } from '@/constants/locations'
+import { useProvinces } from '@/composables/useProvinces'
 
 const props = defineProps({
     showModal: {
@@ -93,7 +93,8 @@ const emit = defineEmits(['close', 'update:showModal'])
 const modalRef = ref(null)
 const { position, handleMouseDown } = useDragModal(props)
 
-// Không cần location store nữa, sử dụng dữ liệu cố định từ constants
+// Sử dụng API để lấy thông tin tỉnh thành và quận/huyện
+const { getProvinceByCode, getDistrictByCode } = useProvinces()
 
 const displayFields = computed(() => {
     return props.fields.filter(field => {
@@ -196,9 +197,9 @@ const formatAddress = (item, field) => {
 
     // Nếu có district_id, tìm tên quận và thành phố để ghép lại thành địa chỉ hoàn chỉnh
     if (districtId) {
-        const district = getDistrictById(districtId)
+        const district = getDistrictByCode(districtId)
         const districtName = district ? district.name : ''
-        const city = getCityById(cityId)
+        const city = getProvinceByCode(cityId)
         const cityName = city ? city.name : ''
 
         if (districtName && cityName) {

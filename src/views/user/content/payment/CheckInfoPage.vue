@@ -148,9 +148,10 @@ onMounted(async () => {
                 }
 
                 // Khởi tạo addressData từ userInfo nếu có
+                // Lưu ý: Địa chỉ chi tiết (address) không lấy từ userInfo, để người dùng nhập mới
                 addressData.value = {
-                    fullAddress: userStore.userInfo.address || '',
-                    address: userStore.userInfo.address || '',
+                    fullAddress: '',
+                    address: '',
                     district_id: userStore.userInfo.district_id || null,
                     city_id: userStore.userInfo.city_id || null,
                     district_name: null

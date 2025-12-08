@@ -81,16 +81,16 @@
                             </span>
                         </div>
 
-                        <!-- Description -->
-                        <div class="mb-6">
-                            <h3 class="text-lg font-semibold text-gray-800 mb-2">Mô tả sản phẩm</h3>
-                            <p class="text-gray-600 leading-relaxed">
-                                {{ product.description || 'Chưa có mô tả cho sản phẩm này.' }}
-                            </p>
-                        </div>
 
                         <!-- Product Details -->
                         <div class="mb-6 space-y-3">
+                            <div >
+                                <h3 class="text-lg font-semibold text-gray-800 mb-2">Mô tả sản phẩm:</h3>
+                                <p class="text-gray-600 leading-relaxed">
+                                    {{ product.description || 'Chưa có mô tả cho sản phẩm này.' }}
+                                </p>
+                            </div>
+
                             <div v-if="product.size" class="flex items-center gap-2">
                                 <span class="font-semibold text-gray-700">Kích thước:</span>
                                 <span class="text-gray-600">{{ product.size }}</span>
@@ -104,14 +104,14 @@
                                     {{ product.quantity || 0 }} sản phẩm
                                 </span>
                             </div>
-                            <div v-if="product.category_name" class="flex items-center gap-2">
+                            <!-- <div v-if="product.category_name" class="flex items-center gap-2">
                                 <span class="font-semibold text-gray-700">Danh mục:</span>
                                 <span class="text-gray-600">{{ product.category_name }}</span>
-                            </div>
+                            </div> -->
                         </div>
 
                         <!-- Quantity Selector -->
-                        <QuantitySelector :model-value="quantity" @update:model-value="updateQuantity"
+                        <QuantitySelector v-if="!isOutOfStock" :model-value="quantity" @update:model-value="updateQuantity"
                             @exceed-max="handleExceedMax" :min="1" :max="product.quantity || 999" label="Số lượng:"
                             :show-error="true" />
 

@@ -295,7 +295,10 @@ watch(() => props.selectedCategory, async (newCategory) => {
     if (!props.syncRoute) return
     const desiredCategory = newCategory ? String(newCategory) : undefined
     if (route?.query?.[props.routeQueryKey] !== desiredCategory) {
-        await router.push({ query: { ...route.query, [props.routeQueryKey]: desiredCategory } })
+        // Tạo query mới, giữ search param khi chọn category để vẫn tìm kiếm với từ khóa đó
+        const newQuery = { ...route.query, [props.routeQueryKey]: desiredCategory }
+        // Giữ search keyword nếu có để tìm kiếm trong danh mục đã chọn
+        await router.push({ query: newQuery })
     }
 })
 

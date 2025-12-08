@@ -3,21 +3,18 @@
         <!-- Thành phố (Dropdown) -->
         <div>
             <div class="flex gap-2 items-center flex-wrap mb-2">
-                <label :for="`city-${_uid}`" class="block text-gray-700 font-semibold">
+                <label :for="`city-${componentId}`" class="block text-gray-700 font-semibold">
                     Tỉnh/Thành phố <span v-if="required" class="text-red-500">*</span>
                 </label>
-                <p v-if="showShippingNotice" class="text-sm font-normal text-red-500">
-                    Hiện tại cửa hàng chỉ hỗ trợ ship trong khu vực thành phố Hồ Chí Minh và tỉnh Bà Rịa - Vũng Tàu để
-                    đảm bảo chất lượng sản
-                    phẩm đến tay khách hàng.
-                </p>
             </div>
 
-            <select :id="`city-${_uid}`" v-model="cityId" :required="required" @change="handleCityChange" :class="[
-                'w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2',
-                focusRingClass
-            ]">
-                <option :value="null">Chọn thành phố</option>
+            <select :id="`city-${componentId}`" v-model="cityId" :required="required" @change="handleCityChange"
+                :disabled="isLoadingProvinces" :class="[
+                    'w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2',
+                    focusRingClass,
+                    isLoadingProvinces ? 'bg-gray-100 cursor-not-allowed' : ''
+                ]">
+                <option :value="null">{{ isLoadingProvinces ? 'Đang tải...' : 'Chọn thành phố' }}</option>
                 <option v-for="city in cities" :key="city.id" :value="city.id">
                     {{ city.name }}
                 </option>
@@ -26,11 +23,11 @@
 
         <!-- Quận/Huyện (Dropdown) -->
         <div>
-            <label :for="`district-${_uid}`" class="block text-gray-700 font-semibold mb-2">
+            <label :for="`district-${componentId}`" class="block text-gray-700 font-semibold mb-2">
                 Quận/Huyện <span v-if="required" class="text-red-500">*</span>
             </label>
-            <select :id="`district-${_uid}`" v-model="selectedDistrictId" :required="required" :disabled="!cityId"
-                @change="handleDistrictChange" :class="[
+            <select :id="`district-${componentId}`" v-model="selectedDistrictId" :required="required"
+                :disabled="!cityId" @change="handleDistrictChange" :class="[
                     'w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2',
                     focusRingClass,
                     !cityId ? 'bg-gray-100 cursor-not-allowed' : ''
@@ -45,11 +42,11 @@
 
         <!-- Địa chỉ chi tiết (Input) -->
         <div>
-            <label :for="`address-detail-${_uid}`" class="block text-gray-700 font-semibold mb-2">
+            <label :for="`address-detail-${componentId}`" class="block text-gray-700 font-semibold mb-2">
                 Địa chỉ chi tiết <span v-if="required" class="text-red-500">*</span>
                 <span class="text-sm font-normal text-gray-500">(Số nhà, tên đường, phường/xã)</span>
             </label>
-            <textarea :id="`address-detail-${_uid}`" v-model="addressDetail" :required="required" rows="3"
+            <textarea :id="`address-detail-${componentId}`" v-model="addressDetail" :required="required" rows="3"
                 :placeholder="addressPlaceholder || 'Ví dụ: 123 Đường ABC, Phường XYZ'" @input="handleAddressChange"
                 :class="[
                     'w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2',
@@ -67,7 +64,10 @@
 
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
-import { CITIES, DISTRICTS_BY_CITY, getCityById, getDistrictsByCityId, getDistrictById } from '@/constants/locations'
+import { useProvinces } from '@/composables/useProvinces'
+
+// Tạo unique ID cho component (thay thế _uid trong Vue 3)
+const componentId = ref(`address-selector-${Math.random().toString(36).substr(2, 9)}`)
 
 const props = defineProps({
     modelValue: {
@@ -108,34 +108,94 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue', 'change'])
 
+// Sử dụng composable để quản lý dữ liệu tỉnh thành từ API
+const {
+    provinces: apiProvinces,
+    isLoading: isLoadingProvinces,
+    error: provincesError,
+    loadProvinces,
+    getDistrictsByProvinceCode,
+    loadDistrictsForProvince,
+    getProvinceByCode,
+    getDistrictByCode
+} = useProvinces()
+
 // State
 const cityId = ref(null)
 const selectedDistrictId = ref(null)
 const addressDetail = ref('')
 const errorMessage = ref('')
 
-// Computed để lấy danh sách thành phố (từ constants)
-const cities = computed(() => CITIES)
+// Computed để lấy danh sách thành phố (từ API)
+const cities = computed(() => {
+    if (apiProvinces.value.length > 0) {
+        // Transform từ API format (code) sang format cũ (id) để tương thích
+        return apiProvinces.value.map(province => ({
+            id: province.code,
+            code: province.code,
+            name: province.name
+        }))
+    }
+    return []
+})
+
+// State để lưu districts đã load
+const loadedDistricts = ref([])
 
 // Computed để lấy danh sách quận/huyện theo thành phố đã chọn
 const districts = computed(() => {
-    if (!cityId.value) return []
-    return getDistrictsByCityId(cityId.value)
+    if (!cityId.value) {
+        loadedDistricts.value = []
+        return []
+    }
+    // Trả về districts đã load (sẽ được update bởi watch)
+    return loadedDistricts.value
 })
+
+// Watch cityId để load districts khi thay đổi
+watch(cityId, async (newCityId) => {
+    if (!newCityId) {
+        loadedDistricts.value = []
+        return
+    }
+
+    console.log(`🔄 Loading districts for cityId ${newCityId}...`)
+    try {
+        // Thử lấy từ cache trước
+        let apiDistricts = getDistrictsByProvinceCode(newCityId)
+
+        // Nếu chưa có trong cache, load từ API
+        if (apiDistricts.length === 0) {
+            apiDistricts = await loadDistrictsForProvince(newCityId)
+        }
+
+        loadedDistricts.value = apiDistricts.map(district => ({
+            id: district.code,
+            code: district.code,
+            name: district.name, // Name đầy đủ từ API (ví dụ: "Thành phố Bà Rịa", "Thành phố Vũng Tàu")
+            division_type: district.division_type
+        }))
+        console.log(`✅ Loaded ${loadedDistricts.value.length} districts for cityId ${newCityId}`)
+        console.log('📋 Sample districts:', loadedDistricts.value.slice(0, 3).map(d => d.name))
+    } catch (err) {
+        console.error('❌ Error loading districts:', err)
+        loadedDistricts.value = []
+    }
+}, { immediate: false })
 
 // Computed để lấy tên thành phố hiện tại
 const cityName = computed(() => {
     if (!cityId.value) return ''
-    const city = getCityById(cityId.value)
-    return city ? city.name : ''
+    const province = getProvinceByCode(cityId.value)
+    return province ? province.name : ''
 })
 
 // Computed
 const fullAddress = computed(() => {
     if (!addressDetail.value || !selectedDistrictId.value || !cityId.value) return ''
 
-    const selectedDistrict = getDistrictById(selectedDistrictId.value)
-    const districtName = selectedDistrict ? selectedDistrict.name : ''
+    const district = getDistrictByCode(selectedDistrictId.value)
+    const districtName = district ? district.name : ''
 
     if (!districtName || !cityName.value) return ''
 
@@ -176,7 +236,7 @@ const handleAddressChange = () => {
 
 // Emit thay đổi
 const emitChange = () => {
-    const selectedDistrict = getDistrictById(selectedDistrictId.value)
+    const selectedDistrict = getDistrictByCode(selectedDistrictId.value)
 
     if (props.mode === 'shipping') {
         // Mode shipping: emit fullAddress
@@ -210,27 +270,58 @@ watch(() => props.modelValue, (newValue) => {
         }
 
         // Parse địa chỉ nếu là fullAddress (mode shipping)
-        if (props.mode === 'shipping' && newValue.fullAddress) {
-            // Có thể cần parse fullAddress để tách thành address detail và district
-            // Tạm thời giữ nguyên, user sẽ tự nhập lại
-            addressDetail.value = newValue.address || ''
+        // Lưu ý: Địa chỉ chi tiết (addressDetail) không tự động lấy từ modelValue.address
+        // Chỉ set district_id và city_id, để người dùng nhập địa chỉ chi tiết mới
+        if (props.mode === 'shipping') {
+            // Chỉ set district_id và city_id, không set addressDetail
             selectedDistrictId.value = newValue.district_id || null
         } else {
-            addressDetail.value = newValue.address || ''
+            // Mode user: chỉ set district_id và city_id
             selectedDistrictId.value = newValue.district_id || null
         }
     }
 }, { deep: true, immediate: true })
 
 // Khởi tạo
-onMounted(() => {
-    // Không cần load cities/districts nữa vì dùng dữ liệu cố định
+onMounted(async () => {
+    // Load dữ liệu tỉnh thành từ API
+    try {
+        await loadProvinces()
+        console.log('✅ Loaded provinces from API')
+    } catch (err) {
+        console.error('❌ Failed to load provinces from API:', err)
+    }
 
     // Nếu đã có city_id trong modelValue, sử dụng nó
     if (props.modelValue?.city_id) {
         cityId.value = props.modelValue.city_id
+
+        // Load districts cho city_id này
+        try {
+            // Thử lấy từ cache trước
+            let apiDistricts = getDistrictsByProvinceCode(props.modelValue.city_id)
+
+            // Nếu chưa có trong cache, load từ API
+            if (apiDistricts.length === 0) {
+                apiDistricts = await loadDistrictsForProvince(props.modelValue.city_id)
+            }
+
+            loadedDistricts.value = apiDistricts.map(district => ({
+                id: district.code,
+                code: district.code,
+                name: district.name, // Name đầy đủ từ API (ví dụ: "Thành phố Bà Rịa", "Thành phố Vũng Tàu")
+                division_type: district.division_type
+            }))
+            console.log(`✅ Loaded ${loadedDistricts.value.length} districts on mount for cityId ${props.modelValue.city_id}`)
+            console.log('📋 Sample districts:', loadedDistricts.value.slice(0, 5).map(d => `${d.name} (${d.division_type})`))
+        } catch (err) {
+            console.error('Error loading districts on mount:', err)
+        }
+
         // Set district_id nếu có
         if (props.modelValue.district_id) {
+            // Đợi một chút để districts được tính toán
+            await new Promise(resolve => setTimeout(resolve, 200))
             const exists = districts.value.some(d => d.id === props.modelValue.district_id)
             if (exists) {
                 selectedDistrictId.value = props.modelValue.district_id
@@ -238,10 +329,8 @@ onMounted(() => {
         }
     }
 
-    // Đồng bộ địa chỉ chi tiết
-    if (props.modelValue?.address) {
-        addressDetail.value = props.modelValue.address
-    }
+    // Lưu ý: Địa chỉ chi tiết không được tự động lấy từ modelValue
+    // Người dùng phải nhập địa chỉ chi tiết mới mỗi lần
 
     // Mặc định: cityId và selectedDistrictId là null để hiển thị placeholder
 })
